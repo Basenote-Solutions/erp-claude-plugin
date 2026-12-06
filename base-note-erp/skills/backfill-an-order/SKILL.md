@@ -63,23 +63,36 @@ Choose the sections that match the order. Record its stage whenever known.
   to record.
 - No quote was ever sent: do not make one up. The deal's value stands.
 
-## 5. Money already received
+## 5. Invoices already issued and money already received
 
-- A payment in belongs to an invoice. From the accepted quote: `quotes_invoice_create` (kind
-  `deposit` with `deposit_pct`, or `standard` for the whole; later `balance`). Without a
-  quote: `invoices_create` (kind `standard`, `source_type` `projects.project`, `source_id`).
-- `invoices_issue_create` [key] with `issue_date` the day it was really invoiced (never after
-  today; a foreign currency needs a rate for that day). Issuing emails nothing. Do not send
-  a payment request for money that has already arrived.
-- `payments_create` [key]: `direction` `in`, `payment_date` the day the money landed,
-  `amount`, `currency` and `allocations` `[{invoice, amount}]`; for a payment in another
-  currency also `amount_gbp`, the GBP that reached the bank, and the bank's own reference as
-  `external_ref`.
+- An invoice that was issued outside the ERP is entered as it was, in one call:
+  `invoices_historic_create` [key] with its own `number`, its `issue_date`, `currency`,
+  `service` `pl` and its lines, `source_type` `projects.project` with `source_id`, and
+  `paid_on` for money that has landed (`paid_amount` when only part of it came). It is
+  issued from the start, keeps its number and emails nothing. A foreign currency takes the
+  stored rate of its day, or the `fx_rate` the user gives. The money skill has the rule
+  ("Past invoice"); a typing mistake is put right with `invoices_historic_update` [key].
+- Put its copy on it: `upload_file` with `record_type` `invoices` and `record_id`, or
+  `ask_for_file`.
+- When the bank's own figures matter (a payment in another currency), leave `paid_on` out
+  and record the payment on its own: `payments_create` [key] with `direction` `in`,
+  `payment_date` the day the money landed, `amount`, `currency`, `allocations`
+  `[{invoice, amount}]`, `amount_gbp` (the GBP that reached the bank) and the bank's
+  reference as `external_ref`.
+- Money that came in before any invoice existed still belongs to an invoice. From the
+  accepted quote: `quotes_invoice_create` (kind `deposit` with `deposit_pct`, or `standard`
+  for the whole; later `balance`); without a quote: `invoices_create`. Then
+  `invoices_issue_create` [key] with `issue_date` the day it should carry (never after
+  today), and the payment as above. Do not send a payment request for money that has
+  already arrived.
 
 ## 6. Supplier invoices as bills
 
 - Each supplier invoice is a bill, with its file, a project on each line and each payment at
   the GBP that left the bank: follow the supplier-invoice-to-bill skill.
+- One that was settled long ago can be entered in one call: `bills_historic_create` [key]
+  with the `supplier`, `supplier_ref`, `bill_date`, the lines with their `project_id` and
+  `paid_on`. It is posted from the start (money skill, "Past bill").
 - Then read `projects_cost_lines_list` and remove any cost line that stood in for an invoice
   now entered (`project_cost_lines_destroy`), or the cost counts twice.
 
@@ -87,7 +100,13 @@ Choose the sections that match the order. Record its stage whenever known.
 
 - The client's brief, designs and approvals go on the project: `upload_file` with
   `record_type` `projects` and `record_id`, or `ask_for_file` when the user holds them. Each
-  supplier invoice goes on its bill, and artwork on its SKU (pl-projects).
+  supplier invoice goes on its bill, each invoice's copy on its invoice, and artwork on its
+  SKU (pl-projects).
+- An agreement signed outside the ERP is a contract entered as signed:
+  `contracts_historic_create` [key] with the `client`, its own `number`, `title`,
+  `contract_date`, `signed_on`, any `fee` with `currency`, and `source_type`
+  `projects.project` with `source_id`; then its signed copy with `upload_file`
+  (`record_type` `contracts`). It is never sent from the ERP (crm-and-quotes).
 
 ## 8. Tasks linked and owned
 
@@ -125,13 +144,17 @@ Choose the project’s actual stage from the current catalogue and move directly
 - The quote that counts for a project is the project's own (`source_type` `projects.project`),
   not one on the deal.
 - A backdated invoice or payment takes the exchange rate of its own day: `fx_rate_missing`
-  means the user must enter that day's rate first (money skill).
+  means the user must enter that day's rate first (money skill). A past invoice or bill
+  takes the rate in its own `fx_rate` instead.
+- Look before entering a past invoice, bill or contract (`invoices_list` with `q`,
+  `bills_list`, `contracts_list`): a number that is in already is refused, and a second
+  record of the same document would count twice.
 - Setting the stage changes only the stage. It does not make the SKUs, quote, invoices or
   bills that the page is read for: without the steps before it, the summary stays wrong.
 
 ## Confirm with the user before
 
 Every write, grouped by step as above: creating or changing parties, the deal's value and
-winning the deal, each SKU, the quote and its acceptance, each invoice and its issue date,
-each payment (date, amount, the bank's GBP and reference), each bill and its payments,
-uploads, task changes, and the stage with its reason.
+winning the deal, each SKU, the quote and its acceptance, each invoice with its number and
+issue date, each payment (date, amount, the bank's GBP and reference), each bill and its
+payments, a past contract, uploads, task changes, and the stage with its reason.

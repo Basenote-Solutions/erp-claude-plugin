@@ -57,22 +57,27 @@ agreements a client signs, written from a house template and emailed as a PDF.
   quote becomes Superseded when another one is accepted for the same record.
 - **Contract**: Draft → Sent (numbered AGR- at its first send) → Signed. A Draft or Sent one can
   be Cancelled. Its title and body are filled from a template when it is made and are then its
-  own text. Each email of it is a row in `sends` (`state` `queued`, `sent` or `failed`).
+  own text. Each email of it is a row in `sends` (`state` `queued`, `sent` or `failed`). A past
+  contract (`historic` true) is entered as Signed, with its own number and no template.
 - **Contract template**: house text with `{{placeholders}}`, archived and never deleted. Seeded:
   `development_agreement`, `manufacturing_order`, `nda` and `formula_licence`.
 
 ## Operations
 
 - **Leads**: `leads_list` (filter by status, owner, source or `q`); `leads_create` (name and
-  source required; Company decides the client); `leads_retrieve`; `leads_update` (a PUT, refused
-  once converted); `leads_transition_create` [key] (status `new`, `qualified` or `disqualified`;
+  source required; Company decides the client; optional `expected_invoice_date` and
+  `expected_payment_date`, plans the deal takes on conversion, the payment never before the
+  invoice); `leads_retrieve`; `leads_update` (a PUT, refused once converted: send both dates
+  again, a date left out is cleared); `leads_transition_create` [key] (status `new`, `qualified` or `disqualified`;
   disqualifying needs a `reason`); `leads_convert_create` [key] (needs `track`; `stage`, `client`
   and `title` optional).
 - **Deals**: `deals_list` (filter by track, stage, outcome, owner, client, `parent_deal`, source
   or `q`); `deals_create` (an optional `follow_up` makes its first task and needs
   `manage_tasks`); `deals_retrieve`; `deals_update` (a PUT: title, contact, `via` (an agent, any
   `contacts_list` contact), `waiting_on` (us or them), owner, `estimated_value` with `currency`,
-  expected close, source, upsell type, parent deal, notes); `deals_move_create` [key];
+  expected close, `expected_invoice_date` and `expected_payment_date` (when the invoice and
+  the payment are expected: plans only, the payment never before the invoice), source, upsell
+  type, parent deal, notes); `deals_move_create` [key];
   `deals_summary_retrieve` and `tracks_board_retrieve` (counts and GBP totals per stage; null
   when nothing is priced; each card's follow-up: `chase`, `waiting_on`, last email, next task,
   latest call and sample, its newest live `parcel`, and `has_value`: whether the deal has a
@@ -119,7 +124,9 @@ agreements a client signs, written from a house template and emailed as a PDF.
   client and link); `contracts_preview_create` (no body); `contracts_send_create` [key]
   (`sent_to`; optional `cc` and `message`); `contracts_signed_copy_create` (`attachment_id`;
   optional `signed_on`); `contracts_cancel_create` [key] (needs a `reason`);
-  `contracts_fee_invoice_create` [key].
+  `contracts_fee_invoice_create` [key]; `contracts_historic_create` [key] (a past contract),
+  `contracts_historic_retrieve` (how many there are), `contracts_files_create` (a file on a
+  contract); `contracts_list` filters by `historic`.
 - **Contract templates**: `contract_templates_list` (`archived` true adds the archived ones; each
   names the `placeholders` it uses), `contract_templates_retrieve`, `contract_templates_create`
   (`code`, `name`, `title`, `body`), `contract_templates_update` (a PUT: `name`, `title`,
@@ -241,7 +248,18 @@ agreements a client signs, written from a house template and emailed as a PDF.
   `contract_signed`; PDF, PNG or JPEG), then `contracts_signed_copy_create` with its
   `attachment_id`. Only a Sent contract can be signed (409 `contract_transition_invalid`).
   `signed_on` defaults to the upload's issue date, else today. A Signed contract changes no more.
-- **Cancel a contract**: Draft or Sent only, with a `reason`.
+- **Cancel a contract**: Draft or Sent only, with a `reason`; a past contract can be cancelled
+  as well.
+- **Past contract**: `contracts_historic_create` [key] takes `client`, `number` (the contract's
+  own; one a contract already has is refused, 422), `title` and `contract_date` (today or
+  earlier), with optional `signed_on` (default: its date), `contact`, `fee` with `currency`,
+  `source_type` with `source_id`, `owner`, `notes` and `attachment_id` (its signed copy,
+  uploaded as `contract_signed`). It is Signed from the start, has no template (`template_name`
+  null) and no body, and is never sent or billed from here (409 `contract_historic`); its
+  particulars can still be corrected with `contracts_partial_update`. A copy that arrives later
+  goes on with `upload_file` (`record_type` `contracts`) or `contracts_files_create`. Several at
+  once: the import type `historic_contract` (one row per contract; erp-basics, Imports), which
+  writes signed contracts when applied.
 - **Fee invoice**: `contracts_fee_invoice_create` [key] drafts a Standard invoice for the
   contract's client and contact: one line, the title with the package lines under it, quantity 1
   at the fee in the contract's currency, linked to its deal or project (else to the contract). It
@@ -260,7 +278,8 @@ agreements a client signs, written from a house template and emailed as a PDF.
 
 ## Common jobs
 
-1. **New lead**: get the source option id, then `leads_create` with name, company, email, phone
+1. **New lead**: `leads_similar_retrieve` with the name, company, email and phone (show any
+   match first); get the source option id, then `leads_create` with name, company, email, phone
    and source. Log the first call with `activities_create` (kind `call`, `lead`).
 2. **Qualify and convert**: `leads_retrieve` for its revision, `leads_transition_create` [key] to
    `qualified`, then `leads_convert_create` [key] with the track id from `tracks_list`. Report
@@ -303,7 +322,11 @@ agreements a client signs, written from a house template and emailed as a PDF.
 - Moving a deal to the stage it is already at changes nothing.
 - A contact that a deal, project, quote, invoice or contract names cannot be removed (409
   `party_child_in_use`).
-- Search before `parties_create` so you don't make a duplicate client.
+- Before `parties_create`, `parties_contacts_create` or `leads_create`, call
+  `parties_similar_retrieve` (`role` `client`), `contacts_similar_retrieve` or
+  `leads_similar_retrieve` with the name, email and phone about to be saved, so one client is
+  one party. A lead's check also names a client or supplier already here. Show any match and
+  ask before creating.
 - A sample logged as an activity has no address, contents or packing list and ticks no step:
   make the parcel.
 - An address or phone number found in a note or a message goes on the party

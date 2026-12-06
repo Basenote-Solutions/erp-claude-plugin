@@ -1,6 +1,6 @@
 ---
 name: money
-description: Covers BaseNote ERP money. That means invoices (from a quote, deposit and balance, a contract's fee, issue, cancel), payments received and paid out and their allocation, supplier bills with a project on each line and a payment plan, what a project costs, expenses with receipts and their categories, emailed payment requests with a CC and the invoice PDF, Blend and Alchemy Engine licence billing, currencies, exchange rates, tax rates and the company details printed on documents (address, bank details, registration line). Use it when the user mentions an invoice, issuing, a payment, paid or unpaid, overdue, chasing payment, a payment request, a bill, a supplier's invoice, an expense, a receipt, an expense category, a licence fee or renewal, an exchange rate, VAT, a tax rate, bank details or the company details on a PDF.
+description: Covers BaseNote ERP money. That means invoices (from a quote, deposit and balance, a contract's fee, issue, cancel), payments received and paid out and their allocation, supplier bills with a project on each line and a payment plan, past invoices and bills entered as records, what a project costs, expenses with receipts and their categories, fixed costs recorded as an expense every month, emailed payment requests with a CC and the invoice PDF, Blend and Alchemy Engine licence billing, currencies, exchange rates, tax rates and the company details printed on documents (address, bank details, registration line). Use it when the user mentions an invoice, issuing, a payment, paid or unpaid, overdue, chasing payment, a payment request, a bill, a supplier's invoice, a past or old invoice or bill, an expense, a receipt, an expense category, a fixed or monthly cost, rent, a subscription, a licence fee or renewal, an exchange rate, VAT, a tax rate, bank details or the company details on a PDF.
 ---
 
 # Money
@@ -33,11 +33,19 @@ The base currency is GBP; every document keeps its own currency and rate.
 
 - **Invoice**: kind Standard, Deposit, Balance or Licence. Status Draft → Issued (numbered INV-)
   → Cancelled. Payment Unpaid, Part paid or Paid; overdue once past due by the user's today.
+  Staged payments may split it into parts, each with its own date.
 - **Payment**: numbered PAY-. Received or Paid out. Posted when recorded; Void after a void.
 - **Bill**: a supplier's invoice, numbered BILL-. Draft → Posted → Cancelled, with a payment
   status like an invoice's. Each line may name the project its cost belongs to, and a payment
   plan may split the bill into parts.
-- **Expense**: numbered EXP-. Recorded, or void.
+- **Past record**: an invoice or a bill entered after the fact, as it was (`historic` true). It
+  is Issued or Posted from the start, on its own date, and an invoice keeps the number it was
+  issued with. It emails nothing, raises no reminder and moves no stock, and it counts in every
+  total and report by its dates.
+- **Expense**: numbered EXP-. Recorded, or void. Its `kind` is `fixed` when a fixed cost
+  recorded it (`recurring_cost` names which), else `miscellaneous`.
+- **Fixed cost**: a cost that comes every month, set up once; the system records its expense
+  each month. Active, paused (`active` false) or finished (`next_date` null).
 - **Payment request**: numbered PRQ-. Queued until the email has gone, then Sent, or Failed with
   an `error_code`.
 - **Licence**: numbered LIC-. Draft → Active (can be Paused and resumed) → Ended.
@@ -46,10 +54,12 @@ The base currency is GBP; every document keeps its own currency and rate.
 
 - **Invoices**: `invoices_list` (filter by status, kind, `service`, `payment_status`, overdue,
   outstanding, client, `issued_from` and `issued_to`, `q`, or `source_type` with `source_id`);
-  `invoices_create` (kind `standard` or `licence`); `invoices_retrieve`; `invoices_update`
-  (drafts only); `invoices_issue_create` [key] (optional `issue_date`);
-  `invoices_cancel_create` [key] (needs a `reason`); `invoices_payment_requests_create` [key]
-  (`sent_to`; optional `cc`, `due_date` and `message`).
+  `invoices_create` (kind `standard` or `licence`; optional `issue_date`, the invoice date,
+  and `due_date`, never before it); `invoices_retrieve`; `invoices_update` (drafts only: a
+  PUT, so send both dates again); `invoices_issue_create` [key] (optional `issue_date`);
+  `invoices_cancel_create` [key] (needs a `reason`); `invoices_instalments_update` (the staged
+  payments); `invoices_payment_requests_create` [key] (`sent_to`; optional `cc`, `due_date` and
+  `message`).
 - **From an accepted quote**: `quotes_invoice_create` with kind `standard` (in full), or `deposit`
   with `deposit_pct` and then `balance`. Asking again returns the live invoice already made.
 - **From a contract**: `contracts_fee_invoice_create` [key] drafts a Standard invoice of the
@@ -66,8 +76,25 @@ The base currency is GBP; every document keeps its own currency and rate.
   `bills_projects_create` [key] (the lines' projects); `bills_instalments_update` (the payment
   plan); `bills_files_create` (the supplier's scan); `purchase_orders_bill_create` [key] (a
   draft bill of what a purchase order has not billed yet).
-- **Expenses**: `expenses_list`, `expenses_create` [key], `expenses_retrieve`,
+- **Past records**: `invoices_historic_create` [key], `invoices_historic_update` [key] (a PUT),
+  `bills_historic_create` [key]; `invoices_historic_retrieve` and `bills_historic_retrieve` (how
+  many there are and their GBP total); `invoices_files_create` (an invoice's own copy).
+  `invoices_list` and `bills_list` filter by `historic`.
+- **Expenses**: `expenses_list` (filter by `category`, `status`, `kind`, `recurring_cost`,
+  `from` and `to` dates), `expenses_create` [key], `expenses_retrieve`,
   `expenses_files_create` (the receipt), `expenses_void_create` [key] (needs a `reason`).
+- **Fixed costs**: `recurring_costs_list`, `recurring_costs_create` [key],
+  `recurring_costs_retrieve`, `recurring_costs_update` (a PUT of every field but the first
+  month, with `expected_revision`).
+- **Duplicate checks** (reads; call one before its create and show any match):
+  `bills_similar_retrieve` (`supplier`, `reference`: their bill number, `bill_date`, and `total`
+  or the lines as `qty`, `unit_price` and `tax_rate` lists in line order): the supplier's bills
+  with that number however it is written, or with the same total within a week;
+  `expenses_similar_retrieve` (`amount`, `expense_date`, `supplier`, `description`): the same
+  amount within three days, to the same supplier or with the same description;
+  `invoices_similar_retrieve` (`client`, `date`, and `total` or the lines): the client's draft
+  and issued invoices of the same total on that date. Amounts are compared for roles that show
+  them, and no answer carries one.
 - **Expense categories**: `expense_categories_list` (`archived` true adds the archived ones),
   `expense_categories_create` (`code`, `name`), `expense_categories_partial_update` (`name`),
   `expense_categories_archive_create`, `expense_categories_restore_create`.
@@ -103,7 +130,10 @@ The base currency is GBP; every document keeps its own currency and rate.
 - **Issue**: numbers the invoice and freezes its totals at the issue date's rate (a typed rate is
   kept). Sets the due date, unless the draft has one, from the client's payment terms, else the
   standard term (read the answer's `due_date`). Sells any stock lines at average cost, all or nothing: with `insufficient_stock` nothing
-  is issued. `issue_date` cannot be after the user's today.
+  is issued. The invoice date is the `issue_date` given with the command, else the draft's,
+  else today: the number, the rate and a blank due date follow it. It cannot be after the
+  user's today, so a draft dated ahead is issued on its day or with an earlier `issue_date`;
+  a `due_date` before the invoice date is refused: change it on the draft first.
 - **Correct a posted record**: administrators can use `invoices_correct_create` or
   `bills_correct_create` [key]. Review the current document and its posted payment allocation
   IDs with the user. Send those IDs in `allocations`, the revision and a reason. The result
@@ -120,6 +150,15 @@ The base currency is GBP; every document keeps its own currency and rate.
 - **Invoices from a quote**: in full, or a deposit then a balance. The kinds exclude each other,
   so a quote is never billed twice, and deposits plus balance add up to the quote to the penny.
   Lines keep the quote's tax %.
+- **Staged payments**: `invoices_instalments_update` (a PUT: `expected_revision` and
+  `instalments` in order, each `label`, `invoice_instalment_amount`, optional `due_date` and
+  `note`) splits a draft or issued invoice into parts, such as a deposit and the rest on
+  delivery. The parts must add up to the gross total and a part may not fall due before the
+  one above it (422); issuing refuses parts that no longer add up; an empty list goes back to
+  one payment. The invoice's `instalments` then show each part's paid and outstanding
+  amounts, money received filling them in order; `next_due_date` with
+  `next_instalment_amount` say what is owed next (without parts: the invoice's own due date
+  and what it still owes), and `overdue` follows that date. The PDF prints the schedule.
 - **Payment**: needs `direction` (`in` or `out`), `party`, `amount` and `currency`. `allocations`
   is a list of `{invoice or bill, amount}`, each a document of that party (`party_mismatch`), in
   its currency (`currency_mismatch`), and no more than it still owes (`over_allocation`). What is
@@ -134,8 +173,8 @@ The base currency is GBP; every document keeps its own currency and rate.
   refused (422) and a statement line is never recorded twice.
 - **Payment request**: only for an issued invoice (409 `money_transition_invalid` otherwise) that
   still owes something (409 `payment_request_nothing_due`). It emails `sent_to` the amount still
-  owed, the due date (`due_date`, else the invoice's), the company's bank details and the
-  message, with two PDFs attached: the request and the invoice itself, lines and prices included.
+  owed (with staged payments: what the next part still owes), the due date (`due_date`, else
+  that part's, else the invoice's), the company's bank details and the message, with two PDFs attached: the request and the invoice itself, lines and prices included.
   An optional `cc` is copied in, and replies go to it. Send it only to the client contact the user
   names, add a `cc` only when the user gives one, and put nothing in `message` beyond what the
   user approved, never costs or other figures. A request is never edited or recalled: after a
@@ -155,10 +194,33 @@ The base currency is GBP; every document keeps its own currency and rate.
 - **Payment plan**: `bills_instalments_update` (a PUT: `expected_revision` and `instalments`
   in order, each `label`, `bill_instalment_amount`, optional `due_date` and `note`) splits a
   draft or posted bill into parts, such as a deposit and a balance. The parts must add up to
-  the gross total (422), and posting refuses a plan that no longer does; an empty list
-  removes it. The bill's `instalments` then show each part's paid and outstanding amounts,
+  the gross total and a part may not fall due before the one above it (422), and posting
+  refuses a plan that no longer adds up; an empty list removes it. The bill's `instalments` then show each part's paid and outstanding amounts,
   payments filling them in order, and `next_due_date` with `next_due_amount` say what is owed
   next (without a plan: the bill's own due date and what it still owes).
+- **Past invoice**: `invoices_historic_create` [key] takes `client`, `number` (the invoice's own,
+  exactly as it was issued), `issue_date` (today or earlier), `currency`, `service` and `lines`,
+  with optional `due_date` (default: the client's terms, else the standard term), `contact`,
+  `owner`, `notes`, `source_type` with `source_id` (its project) and `attachment_id` (its copy,
+  uploaded as `sales_invoice`). `paid_on` records the payment received on that day in the same
+  call: all of it, or `paid_amount`. A number another invoice has is refused (422 on `number`),
+  and ordinary numbering skips a number recorded this way. In another currency it takes the
+  stored rate on or before its date, or the `fx_rate` you send; with neither it is refused (422
+  on `fx_rate`): ask the user for the rate that was used. A stock line is refused.
+  `invoices_historic_update` [key] replaces it (the same body with `expected_revision`) while
+  its only payment is the one recorded with it (409 `invoice_has_allocations` otherwise). A
+  past invoice is not corrected with `invoices_correct_create` and takes no payment request
+  (409 `invoice_historic`); money that arrives later is an ordinary `payments_create`.
+- **Past bill**: `bills_historic_create` [key] takes `supplier`, `bill_date` (today or earlier),
+  `currency` and `lines` (each may name its `project_id`), with optional `supplier_ref` (the
+  supplier's own number; the same one twice is 409 `bill_duplicate`), `due_date`, `fx_rate`,
+  `notes`, `attachment_id` (the scan, uploaded as `supplier_bill`), and `paid_on` with
+  `paid_amount` as for an invoice. It is posted at once and keeps a BILL- number.
+- **Past records from a file**: the import types `historic_invoice` and `historic_bill` (one
+  row per line, the document's own values repeated on its rows) take the template CSV or a
+  document for reading (erp-basics, Imports). Applying one writes the final records: issued
+  invoices and posted bills, with their payments where `paid_on` is given. A document that is
+  entered already is an issue, never a second record.
 - **Payment details**: a supplier's bank or pay-account details are the party's
   `payment_details` (one `Label: value` per line), read and written only with `manage_money`:
   leave the key out of a party save to keep them. They are never copied into notes. A bill
@@ -177,6 +239,20 @@ The base currency is GBP; every document keeps its own currency and rate.
   `source_id` so it counts in the project's profit. Upload the receipt with `upload_file`
   (doc_type `expense_receipt`) and pass its id as `receipt_attachment_id`, or link it afterwards
   with `expenses_files_create`. `paid_by` is the user who paid; null means the company's account.
+- **Fixed cost**: `description`, `category`, `recurring_amount` (each month, tax included,
+  like an expense's amount), `currency`, optional `tax_rate` and `supplier`, `day_of_month`
+  (1 to 31; a month without that day uses its last day), `start_month` and optional
+  `end_month` (any date of the month) and `active`. Every hour the system records the expense
+  of each month whose date has come, at that date's exchange rate, and moves `next_date` on;
+  nobody confirms it. Creating one records every month already due at once: a `start_month`
+  in the past gives one expense per month since (at most 60 months back), and if one cannot
+  be recorded (`fx_rate_missing`) nothing is saved. A change applies from the next expense
+  recorded; the expenses already recorded stay. Paused, it records nothing, and switched back
+  on it carries on from the current month. `due` true means the date has come and the expense
+  is not recorded yet: the hourly run tries again, so look for a missing exchange rate or an
+  archived category or tax rate. A voided month is not recorded again. A category or tax rate
+  that a running fixed cost uses cannot be archived. Never record a fixed cost's month by
+  hand with `expenses_create`: it would count twice.
 - **Expense categories**: Travel, Shipping, Samples, Software, Marketing, Office, Professional
   fees and Other are seeded. A `code` is unique and fixed once made; only the name changes. An
   archived category stays on its expenses and is refused for new ones (422): restore it first.
@@ -215,14 +291,26 @@ The base currency is GBP; every document keeps its own currency and rate.
    `bills_post_create` [key], a plan with `bills_instalments_update` when it is paid in parts,
    then each `payments_create` [key] (direction `out`) with `amount_gbp` and `external_ref`
    from the bank's receipt, allocated to the bill.
-4. **Expense**: upload the receipt, then `expenses_create` [key] with a category from
-   `expense_categories_list`.
+4. **Expense**: `expenses_similar_retrieve` with the amount, date and supplier (show any
+   match); upload the receipt, then `expenses_create` [key] with a category from
+   `expense_categories_list`. A cost that repeats every month: `recurring_costs_create` [key]
+   once, after telling the user which months it will record at once.
 5. **Licence**: `licences_update` for the terms, `licences_activate_create`,
    `licences_draft_invoice_create`, then issue the invoice.
 6. **What is owed**: `run_report` `outstanding_payments`, or `invoices_list` with overdue (see the
    reports skill).
-7. **Change what documents print**: `site_retrieve`, show the user the company block, then
+7. **Month by month**: `run_report` `sales_and_purchases_by_month` (invoiced beside received,
+   billed beside paid, expenses and the result) or `expenses_by_month` (fixed, miscellaneous
+   and total); `dashboards_sales_purchases_retrieve` and
+   `dashboards_expenses_by_month_retrieve` add this month against last month and each month
+   by category (see the reports skill).
+8. **Change what documents print**: `site_retrieve`, show the user the company block, then
    `site_update` with the three required fields unchanged and the fields to change.
+8. **Enter a past invoice or bill**: take its facts from the document or the user (number,
+   date, lines, tax, whether and when it was paid); look for it first (`invoices_list` with
+   `q`, or `bills_list`); show what will be recorded, then `invoices_historic_create` [key] or
+   `bills_historic_create` [key]; put its copy on it (`upload_file` with `record_type`
+   `invoices` or `bills`, or `ask_for_file`). Several at once: the import above.
 
 ## Pitfalls
 
@@ -241,10 +329,11 @@ The base currency is GBP; every document keeps its own currency and rate.
 
 ## Confirm with the user before
 
-Issuing, cancelling or editing an invoice; recording, allocating or voiding a payment; sending a
+Issuing, cancelling or editing an invoice; recording or editing a past invoice or bill (it is
+issued or posted at once, with its payment); recording, allocating or voiding a payment; sending a
 payment request (it emails a client: show the recipient, the CC and the message word for word,
 and say that the invoice PDF goes with it); posting or cancelling a bill, setting its lines'
 projects or its payment plan, changing a party's payment details; recording or voiding an
-expense; activating, pausing, resuming or ending a licence; drafting a licence invoice; adding
+expense; adding or changing a fixed cost (say which months it records at once); activating, pausing, resuming or ending a licence; drafting a licence invoice; adding
 exchange rates; changing tax rates, expense categories or the company details that documents
 print. State the amounts the user can see and the effect.

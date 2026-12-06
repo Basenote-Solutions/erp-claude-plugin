@@ -1,6 +1,6 @@
 ---
 name: erp-basics
-description: How to work in BaseNote ERP through its connector - which tool to use, how to find and call any operation, and the rules every read and write follows (permissions, decimals, revisions, idempotency keys, errors, confirmation) and the house rules for where each kind of record belongs. Also what no area skill covers - tasks on any record (the board and its lists, moving and blocking, checklists, comments, files, links, covers, watching, templates and copies, the calendar, labels), notifications and their preferences, the import tool (import types, template CSVs, documents read by AI, check and apply), uploading files and their doc types, and settings (company details, users and roles, numbering series, AI connections). Use it whenever the user asks anything about the ERP, its records, reports or tasks, before the area skills, and for a task board or a blocked task, a notification, importing a spreadsheet, PDF or photo, attaching a file, adding or deactivating a user, roles or company settings.
+description: How to work in BaseNote ERP through its connector - which tool to use, how to find and call any operation, and the rules every read and write follows (permissions, decimals, revisions, idempotency keys, errors, confirmation) and the house rules for where each kind of record belongs. Also what no area skill covers - tasks on any record (the board and its lists, moving and blocking, checklists, comments, files, links, covers, watching, templates and copies, the calendar, labels), notifications and their preferences, the import tool (import types, template CSVs, documents read by AI, check and apply), the files library, uploads and their doc types, and settings (company details, users and roles, numbering series, AI connections). Use it whenever the user asks anything about the ERP, its records, reports or tasks, before the area skills, and for a task board or a blocked task, a notification, importing a spreadsheet, PDF or photo, attaching a file, adding or deactivating a user, roles or company settings.
 ---
 
 # BaseNote ERP: the basics
@@ -31,7 +31,9 @@ say where it belongs and offer to put it there.
 5. **Every task has a real owner and a link**: owned by the person doing it, linked to its
    deal or project, with a due date. An outside person is named on the card or the step.
 6. **Every file lives on its record**: an invoice on its bill; designs, briefs and approvals
-   on the project. You attach it, or ask the user for it in the conversation.
+   on the project. You attach it, or ask the user for it in the conversation. A document
+   that belongs to no one record (a signed agreement, a company certificate) goes in the
+   files library.
 7. **Briefs and handovers start from the ERP**: when a brief needs something the ERP does not
    hold, add it to the ERP first, then print the brief (brief-an-outside-person).
 8. **A weekly review** clears overdue tasks, projects with no movement, deals with no value
@@ -51,7 +53,7 @@ match comes from the ERP, never from your own working.
 | Anything else | `find_operations` → `describe_operation` → `read` (GET) or `write` |
 | An area's rules and steps, when its skill is not loaded | `how_to` (topic = the skill's name) |
 | A PDF, attachment or export | `download_file` |
-| A file onto a record | For a project, task, bill or expense: `upload_file` with `record_type` and `record_id`, or `ask_for_file` when the user holds the file. Any other record: `upload_file`, then link it with `write`. (A selected ChatGPT attachment: pass `file`; a file on disk: give its `size`, run the answer's curl in your sandbox, then finish with `attachment_id`) |
+| A file onto a record | For a project, task, bill, expense or entry of the files library: `upload_file` with `record_type` and `record_id`, or `ask_for_file` when the user holds the file. Any other record: `upload_file`, then link it with `write`. (A selected ChatGPT attachment: pass `file`; a file on disk: give its `size`, run the answer's curl in your sandbox, then finish with `attachment_id`) |
 
 Area skills name the operations for each job: crm-and-quotes, marketing-radar, pl-projects,
 sourcing, manufacturing, stock, lab-and-alchemy, compliance, money, reports; and the
@@ -97,6 +99,17 @@ describe the list operation to see them.
   amount, quantity, status) and wait for the user's go-ahead. Postings are real: stock moves,
   issued invoices, payments and releases are corrected only by their own reversing commands
   (adjustment, void, cancel), never edited away.
+- **Look for a duplicate before creating.** These types each have a `similar` read: call it
+  with what you are about to save, before the create. `parties_similar_retrieve` (clients and
+  suppliers: `name`, `email`, `phone`, `identifier`, `role`), `contacts_similar_retrieve`
+  (`party`, `name`, `email`, `phone`), `leads_similar_retrieve` (`name`, `company`, `email`,
+  `phone`), `items_similar_retrieve` (`code`, `name`, `cas`, `ec`), and for money
+  `bills_similar_retrieve`, `expenses_similar_retrieve` and `invoices_similar_retrieve`. The
+  answer lists up to five records alike, each with its `name`, `path`, `reason` (`name`,
+  `email`, `phone`, `identifier`, `code`, `cas`, `ec`, `reference` or `amount_date`) and
+  `inactive`. Names are compared without case, spaces, punctuation or company endings such as
+  Ltd; phone numbers on their last nine digits. Show the user every match and ask whether to
+  use that record instead; an empty list means go ahead. It warns and never refuses a create.
 - **Edits carry `expected_revision`**: the record's current `revision` from a read. A 409
   `stale_revision` means someone changed it: read it again, show the difference, ask again.
 - **Idempotency keys**: stock and money postings and other one-time commands (a project's stage
@@ -244,8 +257,10 @@ needs its own area's permissions, and uploading needs `upload_attachments`.
    The types are `tasks`, `parties`, `leads`, `deals`, `activities`, `materials`, `suppliers`,
    `supplier_prices`, `formulation_materials`, `material_compositions`,
    `allergen_declarations`, `regulatory_rules`, `accord_trials`, `opening_stock` (the stock
-   skill walks through that one) and `supplier_bill` (a supplier's invoice into a draft
-   bill: the supplier-invoice-to-bill skill). The list this operation answers is the one to
+   skill walks through that one), `supplier_bill` (a supplier's invoice into a draft
+   bill: the supplier-invoice-to-bill skill) and `historic_invoice`, `historic_bill` and
+   `historic_contract` (past documents: applying one writes the final record, an issued
+   invoice, a posted bill or a signed contract). The list this operation answers is the one to
    go by: it also names the type that turns a bank statement's CSV export into supplier
    payments, which the ERP reads itself.
 2. `upload_file` with doc_type `import` (CSV, PDF, PNG or JPEG), then `imports_create` [key]
@@ -278,11 +293,14 @@ import is not undone as a whole.
 
 ## Uploads and doc types
 
-A file belongs on its record. For a **project, task, bill or expense** one call does it:
+A file belongs on its record. For a **project, task, bill, expense, invoice, contract or entry
+of the files library** one call does it:
 
-- `upload_file` with `record_type` (`projects`, `tasks`, `bills` or `expenses`) and
-  `record_id` stores a file you hold and puts it on that record. The doc type is the record's
-  own (`project`, `task`, `supplier_bill`, `expense_receipt`), so leave `doc_type` out.
+
+- `upload_file` with `record_type` (`projects`, `tasks`, `bills`, `expenses`, `invoices`,
+  `contracts` or `files`) and `record_id` stores a file you hold and puts it on that record.
+  The doc type is the record's own (`project`, `task`, `supplier_bill`, `expense_receipt`,
+  `sales_invoice`, `contract_signed`, `library`), so leave `doc_type` out.
 - `ask_for_file` (`record_type`, `record_id`, and `what`: the file wanted) is for a file the
   user holds: it shows an upload box in the conversation where the app has one and always
   answers `upload_page`, a link to the same upload in the ERP. Either way the file lands on
@@ -307,7 +325,8 @@ when linked, so upload it again with the right one. Each takes a PDF, PNG or JPE
 - `compliance_document`, or `compliance_formula_document` for a PIF, CPSR or allergen
   declaration → `compliance_items_attachments_create`: `view_compliance`, the second also
   `view_formula_pct`.
-- `contract_signed` → `contracts_signed_copy_create`: `view_crm` and `view_sales_price`.
+- `contract_signed` → `contracts_signed_copy_create` (it signs a sent contract) or
+  `contracts_files_create`: `view_crm` and `view_sales_price`.
 - Material documents `sds`, `coa`, `allergen_declaration`, `ifra_info`,
   `vegan_origin_declaration`, `tds`, `composition_declaration`, `regulatory_evidence` →
   `items_documents_create` or `supplier_items_documents_create` (which also takes
@@ -317,11 +336,38 @@ when linked, so upload it again with the right one. Each takes a PDF, PNG or JPE
 - `supplier_quote` → a supplier quote's `attachment`: `view_sourcing` and
   `view_supplier_price`.
 - `supplier_bill` → `bills_files_create`, `expense_receipt` → `expenses_files_create`:
-  `view_money` and `view_supplier_price`.
+  `view_money` and `view_supplier_price`. `sales_invoice` (an invoice's own copy) →
+  `invoices_files_create`: `view_money` and `view_sales_price`.
 - `regulatory_source` → a ruleset's `source_attachment`: `manage_regulatory_data`.
   `compliance_evidence` → a screening review's `evidence_attachment`: `view_recipes` and
   `view_formula_pct`.
 - `assistant` (up to 5 MB): Alchemy assistant chat attachments, `use_assistant`.
+- `library` (also a Word .docx or an Excel .xlsx) → `files_create` or `files_file_create`:
+  `view_files` (the files library, below).
+
+## Files library
+
+The files library (Files in the menu) keeps the documents that belong to no one screen: a
+client's files, founders' agreements, company documents, a supplier's files. Reading needs
+`view_files`, and everyone who holds it may open every file there, whatever its kind; adding
+and changing need `upload_attachments` too.
+
+- **Find**: `files_list` (filters: `kind` `client`, `founders_agreement`, `company`,
+  `supplier` or `other`; `record_type` with `record_id` for one record's files; `search` in
+  the title; `archived` true for the archived files instead of the live ones) and
+  `files_retrieve`. Look before adding, so a document is not filed twice.
+- **Open**: `download_file` with the entry's `attachment` as `attachment_id`;
+  `files_download_retrieve` answers a link the user can open, saved under the entry's title.
+  A Word or Excel file is stored and handed back as it is: the ERP does not read it.
+- **Add**: `files_create` (`title`, `kind`, an optional `note`, and `record_type` with
+  `record_id` when it belongs to a client, a supplier or a project: `parties.party`,
+  `projects.project` or another task record type). Then put the file on the entry:
+  `upload_file` with `record_type` `files` and the entry's id, or `ask_for_file` when the
+  user holds it (a PDF, PNG, JPEG, .docx or .xlsx of up to 20 MB).
+- **Change**: `files_partial_update` (`expected_revision` and only the fields that change),
+  `files_file_create` (`attachment_id`: a newer file in place of the last),
+  `files_archive_create` (off the list, kept) and `files_unarchive_create`. Nothing is
+  deleted.
 
 Quote, invoice, payment-request, contract and purchase-order PDFs, a parcel's packing list, a
 project's packaging and sourcing briefs, a brief for a person and report exports are made by

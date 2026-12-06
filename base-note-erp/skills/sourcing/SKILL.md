@@ -34,7 +34,9 @@ Call `describe_operation` before the first use of each operation for its exact b
 Suppliers and supplier items
 - `parties_list` with `role=supplier` (and `supplier_type`, `search`): the Suppliers list.
   `parties_create` with `roles: ["supplier"]` and `supplier_types`: New supplier;
-  `parties_contacts_create` adds its contact.
+  `parties_contacts_create` adds its contact. Before either, `parties_similar_retrieve` (`name`,
+  `email`, `phone`, `identifier`, `role` `supplier`) or `contacts_similar_retrieve` lists the
+  records alike: show any match and ask, so one supplier is one party.
 - `suppliers_items_list` / `suppliers_items_create` (path pk = the supplier): what it sells of each
   item (`item`, `supplier_code`, `uom`, `moq`, `pack_sizes`, `lead_time_days`, `incoterm`,
   `approval_status` default `pending`, `preferred`: one per item, 409 `conflict` on a second).

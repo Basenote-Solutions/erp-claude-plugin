@@ -55,7 +55,9 @@ UUID per intent, the same one to retry after an unknown outcome).
 
 ## 3. Draft the bill: one bill per invoice
 
-- `bills_list` with `supplier` shows what is already entered for this supplier.
+- `bills_list` with `supplier` shows what is already entered for this supplier;
+  `bills_similar_retrieve` (`supplier`, `reference`, `bill_date`, `total`) names a bill with the
+  same number or the same total within a week: show it before entering another.
 - `bills_create`: `supplier`, `supplier_ref` (their invoice number, exactly as printed),
   `bill_date` (the invoice's date), `due_date`, `currency` (`fx_rate` null: the latest rate on
   or before the bill date) and one line per item on the invoice: `description`, `qty`,

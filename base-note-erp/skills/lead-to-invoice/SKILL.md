@@ -22,9 +22,9 @@ Use the CRM for the deal, the project for partner and delivery, and Money for th
 
 ## From enquiry to billing
 
-Convert the lead on its sales track when the user wants a deal. Winning a private-label deal provides its linked project. Open it to record the production partner and delivery or change the board stage.
+Convert the lead on its sales track when the user wants a deal. A lead and a deal can each hold an `expected_invoice_date` and an `expected_payment_date` (plans: the deal takes the lead's on conversion, and nothing is invoiced from them). Winning a private-label deal provides its linked project. Open it to record the production partner and delivery or change the board stage.
 
-If the user wants to quote, create the quote directly or use a project costing snapshot. Record sending and acceptance when they happen. To invoice an accepted quote, check its existing invoices, then choose full, deposit or balance as appropriate. A standard project invoice can also be created directly. Issue it with `invoices_issue_create` and record actual payments against it. Use the current operation descriptions for fields and permission requirements.
+If the user wants to quote, create the quote directly or use a project costing snapshot. Record sending and acceptance when they happen. To invoice an accepted quote, check its existing invoices, then choose full, deposit or balance as appropriate. A standard project invoice can also be created directly. When one invoice is paid in dated parts, split it with `invoices_instalments_update` (see the money skill). A draft can carry its invoice date (`issue_date`) and `due_date`, the due date never before the invoice date. Issue it with `invoices_issue_create` and record actual payments against it. Use the current operation descriptions for fields and permission requirements.
 
 ## The client agreement
 

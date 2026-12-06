@@ -1,6 +1,6 @@
 ---
 name: reports
-description: Covers BaseNote ERP reports and dashboards. That means the reports catalogue (open pipeline, won and lost by source, project profit, revenue by service, stock value, outstanding payments, low stock, compliance outstanding, Radar's runs and cited pages, the accountant export), running a report inline, exporting a CSV, the Home dashboard widgets (Needs attention among them) and the user's own preferences for them, the This week page (what moved, what to chase, overdue tasks by person, unlinked cards, still projects, payments due, and won, invoiced and received against last week) and the projects summary (each project's expected revenue, money in and out, margin, next step and what is missing). Use it when the user asks for a report, figures, totals, a summary, a CSV or spreadsheet export, what is owed or overdue, profit or margin, revenue, stock value, the pipeline value, what happened this week, what needs chasing, or what needs attention today.
+description: Covers BaseNote ERP reports and dashboards. That means the reports catalogue (open pipeline, won and lost by source, project profit, revenue by service, stock value, outstanding payments, money by month, low stock, an item's price history, compliance outstanding, Radar's runs and cited pages, the accountant export), running a report inline, exporting a CSV, the Home dashboard widgets (Needs attention among them) and the user's own preferences for them, the This week page (what moved, what to chase, overdue tasks by person, unlinked cards, still projects, payments due, and won, invoiced and received against last week) and the projects summary (each project's expected revenue, money in and out, margin, next step and what is missing). Use it when the user asks for a report, figures, totals, a summary, a CSV or spreadsheet export, what is owed or overdue, profit or margin, revenue, stock value, the pipeline value, what happened this week, what needs chasing, or what needs attention today.
 ---
 
 # Reports, Home and This week
@@ -40,6 +40,8 @@ it is hidden rather than reporting 0.
   `customised`. The `my_work` tool includes it, with who the user is, their open tasks and their
   unread notifications.
 - `dashboards_week_retrieve` returns the This week page (see below). It takes no parameters.
+- `dashboards_sales_purchases_retrieve` and `dashboards_expenses_by_month_retrieve` return the
+  two Money by month pages (see "Money by month").
 - `dashboards_projects_retrieve` returns the projects summary (see "Projects at a glance"):
   every open project, or one at any stage with `project` (its id).
 - `me_preferences_retrieve` returns the user's own `timezone`, `date_format` and `home_widgets`
@@ -61,7 +63,10 @@ it is hidden rather than reporting 0.
 | `revenue_by_service` | Issued invoices per month and service, net, GBP | `date_from`*, `date_to`*, `service` (`pl`, `blend`, `alchemy`, `upsell`, `other`) |
 | `stock_value` | BaseNote's own stock per item and location at average cost (client stock carries no value) | `location`, `item` |
 | `outstanding_payments` | Issued invoices and posted bills not fully paid, with what is owed, owed in GBP and days overdue | `direction` (`receivable`: owed to us; `payable`: we owe) |
+| `sales_and_purchases_by_month` | One row per month, in GBP: invoiced and billed (net of tax), money received and paid out, expenses (net of tax) and the result. See "Money by month" | `date_from`*, `date_to`* |
+| `expenses_by_month` | One row per month, in GBP and net of tax: fixed, miscellaneous and total expenses, with the change in each against the month before | `date_from`*, `date_to`* |
 | `low_stock` | Items below their reorder level, with on hand, reserved and available | none |
+| `item_prices_paid`, `item_list_prices` | An item's price history: what was paid on each purchase (issued purchase orders, and posted bills that bill no order), and each supplier's published list prices over time. Each row has its change in percent from the previous price of the same supplier, unit and currency, and its share of the highest price. They need `view_catalog` and `view_supplier_price` | `item` (without it: every item) |
 | `compliance_outstanding` | Compliance documents Not started or In progress, by scope and project (cancelled projects left out) | `project`, `scope` (`project_sku`, `recipe`, `company`), `status` (`not_started`, `in_progress`) |
 | `radar_runs` | AI Search Radar's live runs by run date: the prompt, service, market, engine, capture and country, whether the run names and cites the company, and how many searches, sources and brands it recorded | `date_from`*, `date_to`*, `engine` |
 | `radar_citations` | The pages those runs read, by run date: the prompt, engine, site, site type, address, whether it was cited and its order. Answers and page titles are left out | `date_from`*, `date_to`*, `engine` |
@@ -86,6 +91,37 @@ Notes on reading the figures:
   unpaid document owes exactly its GBP total.
 - An inline row that names a record carries its `record_id` when the user may open it: pass it to
   `get_record` to give the user the web link. A CSV export never has it.
+
+## Money by month
+
+Two reports, each with a dashboard that adds detail. They cover whole months, from the month of
+`date_from` to the month of `date_to`; every month is listed, an empty one at 0. All amounts
+are in GBP.
+
+- `sales_and_purchases_by_month` and `dashboards_sales_purchases_retrieve` give, per month:
+  `invoiced_net_gbp` (issued invoices, net of tax, by issue date), `received_gbp` (posted
+  payments in, by payment date), `billed_net_gbp` (posted bills, net of tax, by bill date),
+  `paid_out_gbp` (posted payments out, by payment date), `expenses_net_gbp` (recorded expenses,
+  net of tax, by expense date) and `result_gbp` (invoiced less billed less expenses). Recording
+  an expense posts no payment, so `paid_out_gbp` holds the payments to suppliers alone.
+  Cancelled and void documents are left out.
+- `expenses_by_month` and `dashboards_expenses_by_month_retrieve` give, per month and net of
+  tax: `fixed_gbp` (the expenses a fixed cost recorded), `miscellaneous_gbp` (every other
+  expense) and `expenses_total_gbp`. The report adds the change against the month before
+  (`fixed_change_gbp`, `miscellaneous_change_gbp`, `expenses_change_gbp`).
+- Both dashboards take optional `date_from` and `date_to` (any day of a month; blank: the
+  twelve months ending with the current one; at most 36 months, else 422). They return `months`,
+  newest first, each with its first and last day (`date_from`, `date_to`) and `shares` (each
+  figure as a part of the largest in the period, 0 to 1), and `this_month` against `last_month`
+  whatever the period. The sales dashboard gives that change under `change`; the expenses
+  dashboard gives each month its own `change` against the month before, and `categories`: one
+  line per category and kind with `expense_count` and `expenses_total_gbp`, largest first.
+- The sales figures need `view_sales_price`, the purchase and expense figures
+  `view_supplier_price`, and `result_gbp` both. A figure the user may not see is absent.
+- To list what is behind a figure, filter a list by the month's first and last day:
+  `invoices_list` (`status` `issued`, `issued_from`, `issued_to`), `payments_list` (`direction`,
+  `status` `posted`, `from`, `to`), `bills_list` (`status` `posted`, `from`, `to`) or
+  `expenses_list` (`status` `recorded`, `kind`, `category`, `from`, `to`).
 
 ## Home widgets
 
