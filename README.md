@@ -1,6 +1,6 @@
 # Base Note ERP plugin
 
-Connect ChatGPT, Codex or Claude to Base Note ERP with your own ERP account. Your ERP role controls which records and files you can access and which changes you can make. The package includes the staging connector and 16 workflow skills.
+Connect ChatGPT, Codex or Claude to Base Note ERP with your own ERP account. Your ERP role controls which records and files you can access and which changes you can make. The package includes the connector and 16 workflow skills.
 
 ## ChatGPT
 
