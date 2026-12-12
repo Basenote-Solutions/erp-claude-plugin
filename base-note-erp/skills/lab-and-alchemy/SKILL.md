@@ -1,6 +1,6 @@
 ---
 name: lab-and-alchemy
-description: The lab and the Alchemy engine in BaseNote ERP - formulas (recipes) and versions (draft, approve, release) entered by percentage or by ratio and mass, accord trial versions and the trial-sheet import, formula costs, briefs, AI formula runs, substitutions, bench trials, scale-up, material formulation data, compositions and allergen declarations, IFRA Category 4 and allergen screening, rulesets and their rules, regulated substances and the accord library. Use when the user mentions a formula, recipe, revision or version, an accord or a trial sheet, ratios or a batch in grams, what a formula costs, a brief, generating a formula, a substitution, a bench trial, scale-up, a material's data or status, IFRA, allergens, a ruleset or a regulated substance.
+description: The lab and the Alchemy engine in BaseNote ERP - formulas (recipes) and versions (draft, approve, release) entered by percentage or by ratio and mass, accord trial versions and the trial-sheet import, formula costs, briefs, AI formula runs, substitutions, material formulation data, compositions and allergen declarations, IFRA Category 4 and allergen screening, rulesets and their rules, regulated substances and the accord library. Use when the user mentions a formula, recipe, revision or version, an accord or a trial sheet, ratios or a batch in grams, what a formula costs, a brief, generating a formula, a substitution, a material's data or status, IFRA, allergens, a ruleset or a regulated substance.
 ---
 
 # Lab and Alchemy: formulas, briefs, screening and trials
@@ -21,8 +21,6 @@ a prediction, and screening is a check against recorded data, never a regulatory
   entered by ratio also keeps its `ratio` and `dilution_pct`, and shows its grams of the batch.
 - **Formula brief** → **formula runs** (state pending = Generating, ready, failed; kind generate or
   substitute).
-- **Bench trial** (BT-0001…): Verdict Approve, Adjust or Reject; Rating 1–5. An AI draft shows
-  "AI draft — not yet verified" until a trial of it says Approve.
 - **Screening** (compliance evaluation) per market: Pass, Fail or Needs review; Outdated or Not
   assessed when stale. Markets: `eu`, `ni`, `gb`, `uae`, `us`; IFRA Category 4 always applies.
 - **Ruleset** per pack (`ifra_cat4`, `eu`, `gb`, `uae`, `us`): Draft or Published (then frozen).
@@ -139,17 +137,6 @@ Materials and lab work
   `approve_material`; `materials_flag_documentation_create` (Approved → Needs updated
   documentation, a `reason`) `manage_catalog`. Each sends the item's expected_revision; 409
   `material_transition_invalid` from another status or on an archived item.
-- `bench_trials_list` (`recipe`, `version`, `verdict`, `made_by`, `search`), `bench_trials_retrieve`
-  (with `version_status`, `stale`: the formula changed since, and `photos`), `bench_trials_create`
-  (`external_version_id`, `batch_g`, `verdict` `approve`, `adjust` or `reject`, `rating`,
-  `observations`, `trial_date` never after today), `bench_trials_partial_update` (PATCH,
-  expected_revision; never the version), `bench_trials_photos_create` (`attachment`: an upload of
-  doc_type `bench_trial_photo`, PNG or JPEG).
-- `scale_ups_create`: a read (`view_recipes`, `view_formula_pct` and `view_inventory`): per
-  material planned kg, needed, available, short (and value with `view_cost`) for a batch by
-  `basis` `mass` (`quantity_kg`) or `units` (`units`, `fill_ml`). `scale_ups_reserve_create` [key]
-  (also `manage_inventory`; `project`, `location`): reserves what one open PL project still needs
-  at one location; 422 `nothing_to_reserve` when nothing is left to take there.
 - `accord_library_list` (`search`, `client`): accords with the version in use and its lines.
 
 ## Rules
@@ -179,9 +166,8 @@ Materials and lab work
    `recipe_revisions_reopen_create` [key] in place of the first step (see Pitfalls).
 2. **A market fails:** read the evaluation's findings (substance, limit, action), then
    `substitution_runs_create` [key] and offer the options, or reduce the line in a new draft.
-3. **What does a batch need?** `scale_ups_create`, show what is short, then reserve on request.
-4. **New AI formula:** follow the brief-to-formula skill.
-5. **What does a formula cost?** `formula_costs_retrieve` on the version; name the materials in
+3. **New AI formula:** follow the brief-to-formula skill.
+4. **What does a formula cost?** `formula_costs_retrieve` on the version; name the materials in
    `missing` instead of giving a partial total.
 6. **Record a trial as weighed:** `recipes_revisions_create` → `recipe_revisions_update` with the
    lines by ratio → `recipe_revisions_partial_update` with `batch_g`, the verdict and the notes.
@@ -205,4 +191,4 @@ Materials and lab work
 
 Generating (uses the AI and the hourly quota), saving or accepting a draft, approving, releasing,
 deleting a draft version, publishing or deleting a ruleset or a rule, approving or blocking a
-material, replacing a composition, applying an import, reserving stock.
+material, replacing a composition, applying an import.

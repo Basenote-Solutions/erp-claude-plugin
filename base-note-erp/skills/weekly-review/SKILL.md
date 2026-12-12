@@ -56,7 +56,7 @@ Tell the user the size of each group, then take the groups in this order.
 - `tasks.unlinked` lists open cards that have no record and that nobody has marked as about
   none; `tasks_list` with `unlinked=true` pages through all of them.
 - For each, ask what it is about. A number the user gives (a project's PL-, a deal's D-, a
-  purchase order, work order or parcel) is found with `task_records_retrieve` (`number`; 404:
+  purchase order) is found with `task_records_retrieve` (`number`; 404:
   nothing the user may read carries it). Link it with `tasks_record_update`
   (`expected_revision`, `record_type`, `record_id`), or mark it as about none with
   `no_record: true`.
@@ -93,8 +93,7 @@ Tell the user the size of each group, then take the groups in this order.
 - `payments_due` lists the invoices (`receivable`) and bills (`payable`) owed and due by the
   week's end, overdue ones included. `run_report` `outstanding_payments` shows everything
   owed either way.
-- Invoices: say which are overdue and offer to chase each (a payment request emails the
-  client: the money skill, and its confirmation, apply).
+- Invoices: say which are overdue, so the user can chase each: nothing is emailed from here.
 - Bills: say which fall due and what each needs next (a bill with a payment plan shows
   `next_due_date` and `next_due_amount`). The user pays from their bank. When they say a
   transfer has gone, record it with the GBP that left the bank and the bank's reference
@@ -115,5 +114,5 @@ summary unless the user asks.
 ## Confirm with the user before
 
 Each group of card changes (the list read back first), every link or "about none" mark, a new
-card or step, a stage move or hold, a deal's value, a payment request and a recorded payment.
+card or step, a stage move or hold, a deal's value and a recorded payment.
 Reading the dashboards and lists needs no confirmation.

@@ -1,6 +1,6 @@
 ---
 name: lead-to-invoice
-description: Covers the BaseNote ERP private-label workflow end to end. It runs from a lead through convert, the deal won, the PL project, the client agreement (contract) and its fee invoice, the quote sent and accepted, samples, the deposit invoice, the emailed payment request, the payment and the balance invoice, up to shipping, with the Blend Engine, Alchemy Engine and Upsell variants. It names each step's operation and what must be true first. Use it when the user wants to take a client from enquiry to invoice, asks what the next step is, where the contract or agreement fits, or why a project or invoice is stuck.
+description: Covers the BaseNote ERP private-label workflow end to end. It runs from a lead through convert, the deal won, the PL project, the client agreement (contract) and its fee invoice, the quote sent and accepted, samples, the deposit invoice, the payment and the balance invoice, up to shipping, with the Blend Engine, Alchemy Engine and Upsell variants. It names each step's operation and what must be true first. Use it when the user wants to take a client from enquiry to invoice, asks what the next step is, where the contract or agreement fits, or why a project or invoice is stuck.
 ---
 
 # From a lead to the balance invoice
@@ -49,7 +49,7 @@ The fee invoice is a standard invoice linked to the deal or project. Once issued
 
 ## Finding where a client stands
 
-1. `get_record` on the deal shows its stage and outcome, and its `project` or `licence` once won.
+1. `get_record` on the deal shows its stage and outcome, and its `project` once won.
 2. `projects_retrieve` shows:
    - the stage;
    - the production partner, dated updates and delivery dates;
@@ -72,9 +72,8 @@ Open the project, quote, invoice or payment that needs attention. Show the exist
 
 - **Blend Engine or Alchemy Engine deal**: the first won stage is Contract signed. Send the
   agreement from the deal as in "The client agreement", and once it is signed move the deal there
-  with `deals_move_create` [key]: that is the win, and it drafts a licence instead of a project.
-  Then complete the terms with `licences_update`, call `licences_activate_create`, then
-  `licences_draft_invoice_create`, and issue the invoice (see the money skill).
+  with `deals_move_create` [key]: that is the win; it makes no project.
+  Bill it with the contract's fee invoice, or an invoice of its own (see the money skill).
 - **Upsell**: quote the deal itself with `quotes_create` (`source_type` `crm.deal`). After the
   client accepts it, invoice it with `quotes_invoice_create` (kind `standard`, or a `deposit` then
   a `balance`).

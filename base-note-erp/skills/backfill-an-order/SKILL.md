@@ -83,8 +83,7 @@ Choose the sections that match the order. Record its stage whenever known.
   accepted quote: `quotes_invoice_create` (kind `deposit` with `deposit_pct`, or `standard`
   for the whole; later `balance`); without a quote: `invoices_create`. Then
   `invoices_issue_create` [key] with `issue_date` the day it should carry (never after
-  today), and the payment as above. Do not send a payment request for money that has
-  already arrived.
+  today), and the payment as above.
 
 ## 6. Supplier invoices as bills
 
@@ -136,8 +135,7 @@ Choose the project’s actual stage from the current catalogue and move directly
 
 ## Pitfalls
 
-- Samples already sent are parcels (crm-and-quotes): a parcel of kind `sample` on the project,
-  moved to sent with `sent_on` the day it left. Sample rounds are recorded only while a
+- Samples already sent are activities of kind `sample` (crm-and-quotes). Sample rounds are recorded only while a
   project is at Sampling.
 - A supplier's invoice is never typed as a project cost line, whatever the project has or
   lacks. A cost line is an estimate of what is not invoiced yet.

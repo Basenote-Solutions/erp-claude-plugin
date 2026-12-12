@@ -9,7 +9,7 @@ Find a project with `projects_list` or `search`. `get_record` includes its acces
 
 ## Production partner and board
 
-Use `projects_partial_update` for the producer, their reference, expected delivery and actual delivery. Accept a typed partner name or an existing party. Record dated news with the project partner-updates operation. Staff can record these facts in any order. Use the fill-to-ship skill for linked purchases, bills and shipments.
+Use `projects_partial_update` for the producer, their reference, expected delivery and actual delivery. Accept a typed partner name or an existing party. Record dated news with the project partner-updates operation. Staff can record these facts in any order. Use the buy-to-stock skill for linked purchases and bills.
 
 Read the project stage catalogue so the user sees the current labels. `projects_move_create` takes the selected code and revision. Project managers can move directly to another active stage, including reopening a project. Administrators can add, rename, reorder, archive and restore stages. The project’s stage history, invoices, payments, stock and delivery dates each record their own event.
 

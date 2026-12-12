@@ -6,8 +6,8 @@ description: How to work in BaseNote ERP through its connector - which tool to u
 # BaseNote ERP: the basics
 
 BaseNote ERP covers CRM and quotes, marketing (AI Search Radar), private-label (PL)
-projects, sourcing, contract manufacturing, the lab and the Alchemy formulation engine, stock,
-compliance and light money (no ledger). Through the connector you act **as the signed-in user**:
+projects, sourcing, the lab and the Alchemy formulation engine, stock
+and light money (no ledger). Through the connector you act **as the signed-in user**:
 exactly their role's permissions, every change recorded under their name with the connection source in
 History.
 
@@ -34,9 +34,7 @@ say where it belongs and offer to put it there.
    on the project. You attach it, or ask the user for it in the conversation. A document
    that belongs to no one record (a signed agreement, a company certificate) goes in the
    files library.
-7. **Briefs and handovers start from the ERP**: when a brief needs something the ERP does not
-   hold, add it to the ERP first, then print the brief (brief-an-outside-person).
-8. **A weekly review** clears overdue tasks, projects with no movement, deals with no value
+7. **A weekly review** clears overdue tasks, projects with no movement, deals with no value
    and cards with no record (weekly-review).
 
 Figures follow the same idea: a total, a conversion, a margin or how closely two perfumes
@@ -56,10 +54,9 @@ match comes from the ERP, never from your own working.
 | A file onto a record | For a project, task, bill, expense or entry of the files library: `upload_file` with `record_type` and `record_id`, or `ask_for_file` when the user holds the file. Any other record: `upload_file`, then link it with `write`. (A selected ChatGPT attachment: pass `file`; a file on disk: give its `size`, run the answer's curl in your sandbox, then finish with `attachment_id`) |
 
 Area skills name the operations for each job: crm-and-quotes, marketing-radar, pl-projects,
-sourcing, manufacturing, stock, lab-and-alchemy, compliance, money, reports; and the
+sourcing, stock, lab-and-alchemy, money, reports; and the
 workflows lead-to-invoice, backfill-an-order, supplier-invoice-to-bill,
-brief-an-outside-person, weekly-review, brief-to-formula, buy-to-stock, fill-to-ship,
-radar-scan.
+weekly-review, brief-to-formula, buy-to-stock, radar-scan.
 
 ## Calling operations
 
@@ -89,7 +86,7 @@ describe the list operation to see them.
 - No arithmetic of your own for totals, conversions or availability: read them from the API
   (calculators and previews exist for that).
 - **Hidden values are absent, never zero.** Four permissions hide fields everywhere:
-  `view_cost` (costs, stock value), `view_sales_price` (quotes, invoices, licence fees, deal
+  `view_cost` (costs, stock value), `view_sales_price` (quotes, invoices, deal
   values), `view_supplier_price` (supplier prices, POs, bills) and `view_formula_pct` (formula
   percentages). If a figure is missing, say the user's role does not show it.
 
@@ -152,17 +149,16 @@ user owns, is a member of or has a step on always shows, and a task outside thei
   `record_id` (the types: `task_record_types_list`), or `no_record: true` for one about no
   record; with neither it answers 422 on `record_type`. Ask which deal or project it is for
   before choosing `no_record`. `task_records_retrieve` (`number`) finds the record a number
-  names (a project's PL-, a deal's D-, a purchase order, work order or parcel; 404 when
+  names (a project's PL-, a deal's D-, a purchase order; 404 when
   nothing the user may read carries it). `tasks_record_update` (`expected_revision` with
   `record_type` and `record_id`, or with `no_record: true`) links a task later, to a record
   its owner, members and step people may all read; a record's own card keeps its record.
 - **Outside people**: a task or a step names the outside person doing it with `contact_id`,
   a contact with no login (`contacts_list`; `role=partner` for the company's partners). The
-  answer shows them as `contact_name`. The owner stays a user, and the person gets the work
-  on a printed brief (brief-an-outside-person).
+  answer shows them as `contact_name`. The owner stays a user.
 - **Steps that tick themselves**: a step with `completes_on` waits for an action on the
   task's record and is ticked, by whoever did it, when that action is recorded: `quote_sent`,
-  `deposit_invoice_issued`, `balance_invoice_issued`, `rfq_sent`, `po_issued`, `sample_sent`,
+  `deposit_invoice_issued`, `balance_invoice_issued`, `po_issued`,
   `sample_decided`, `artwork_approved` or `shipped` (`task_actions_list` names them). So do
   the action. Do not tick such a step by hand: the tick would say something happened that
   its record does not show.
@@ -228,8 +224,7 @@ user owns, is a member of or has a step on always shows, and a task outside thei
   `task_labels_archive_create`; a task takes them as `label_ids`. An archived label stays on the
   tasks that carry it.
 - `task_record_types_list` names the record types a task may link to (`crm.deal`,
-  `projects.project`, `projects.project_sku`, `crm.parcel`, `sourcing.purchase_order`,
-  `manufacturing.work_order`, `compliance.item` and others).
+  `projects.project`, `projects.project_sku`, `sourcing.purchase_order` and others).
 
 ## Notifications
 
@@ -321,20 +316,13 @@ when linked, so upload it again with the right one. Each takes a PDF, PNG or JPE
   `imports_create` [key]: holders of the import type's permissions.
 - `project` → `projects_documents_create`: `view_projects`. `artwork` (a SKU's box or label
   design) → `project_skus_artwork_create`: `view_projects`.
-- `work_order` → `work_orders_documents_create`: `view_manufacturing`.
-- `compliance_document`, or `compliance_formula_document` for a PIF, CPSR or allergen
-  declaration → `compliance_items_attachments_create`: `view_compliance`, the second also
-  `view_formula_pct`.
 - `contract_signed` → `contracts_signed_copy_create` (it signs a sent contract) or
   `contracts_files_create`: `view_crm` and `view_sales_price`.
 - Material documents `sds`, `coa`, `allergen_declaration`, `ifra_info`,
   `vegan_origin_declaration`, `tds`, `composition_declaration`, `regulatory_evidence` →
   `items_documents_create` or `supplier_items_documents_create` (which also takes
   `supplier_document`): `view_catalog`.
-- `work_instruction` → a formula version's `instruction_attachments`; `bench_trial_photo` (PNG
-  or JPEG) → `bench_trials_photos_create`: `view_recipes`.
-- `supplier_quote` → a supplier quote's `attachment`: `view_sourcing` and
-  `view_supplier_price`.
+- `work_instruction` → a formula version's `instruction_attachments`: `view_recipes`.
 - `supplier_bill` → `bills_files_create`, `expense_receipt` → `expenses_files_create`:
   `view_money` and `view_supplier_price`. `sales_invoice` (an invoice's own copy) →
   `invoices_files_create`: `view_money` and `view_sales_price`.
@@ -369,10 +357,8 @@ and changing need `upload_attachments` too.
   `files_archive_create` (off the list, kept) and `files_unarchive_create`. Nothing is
   deleted.
 
-Quote, invoice, payment-request, contract and purchase-order PDFs, a parcel's packing list, a
-project's packaging and sourcing briefs, a brief for a person and report exports are made by
-the ERP: fetch them (`download_file`; a brief for a person with `handovers_pdf_retrieve`),
-never upload them.
+Quote, invoice, contract and purchase-order PDFs, a project's packaging and sourcing briefs
+and report exports are made by the ERP: fetch them (`download_file`), never upload them.
 
 ## Settings and reference data
 
@@ -410,7 +396,7 @@ Call `describe_operation` for the bodies.
   approved only in the web app, like signing in and changing a password.
 - **Area settings** are in their skills: money (currencies, exchange rates, tax rates, expense
   categories, money settings), stock (units, material types, product classes, inventory
-  categories, locations), crm-and-quotes (contract templates, picklists, tracks and stages) and
+  categories), crm-and-quotes (contract templates, picklists, tracks and stages) and
   pl-projects (project settings, task templates). For any other reference list,
   `find_operations` with its name; most are written with `manage_settings`.
 

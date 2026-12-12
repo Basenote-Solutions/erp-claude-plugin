@@ -1,12 +1,12 @@
 ---
 name: reports
-description: Covers BaseNote ERP reports and dashboards. That means the reports catalogue (open pipeline, won and lost by source, project profit, revenue by service, stock value, outstanding payments, money by month, low stock, an item's price history, compliance outstanding, Radar's runs and cited pages, the accountant export), running a report inline, exporting a CSV, the Home dashboard widgets (Needs attention among them) and the user's own preferences for them, the This week page (what moved, what to chase, overdue tasks by person, unlinked cards, still projects, payments due, and won, invoiced and received against last week) and the projects summary (each project's expected revenue, money in and out, margin, next step and what is missing). Use it when the user asks for a report, figures, totals, a summary, a CSV or spreadsheet export, what is owed or overdue, profit or margin, revenue, stock value, the pipeline value, what happened this week, what needs chasing, or what needs attention today.
+description: Covers BaseNote ERP reports and dashboards. That means the reports catalogue (open pipeline, won and lost by source, project profit, revenue by service, stock value, outstanding payments, money by month, an item's price history, Radar's runs and cited pages, the accountant export), running a report inline, exporting a CSV, the Home dashboard widgets (Needs attention among them) and the user's own preferences for them, the This week page (what moved, what to chase, overdue tasks by person, unlinked cards, still projects, payments due, and won, invoiced and received against last week) and the projects summary (each project's expected revenue, money in and out, margin, next step and what is missing). Use it when the user asks for a report, figures, totals, a summary, a CSV or spreadsheet export, what is owed or overdue, profit or margin, revenue, stock value, the pipeline value, what happened this week, what needs chasing, or what needs attention today.
 ---
 
 # Reports, Home and This week
 
 Reports are read-only queries over the whole ERP. Each one needs its area's view permission:
-`view_crm`, `view_projects`, `view_money`, `view_inventory` or `view_compliance`. Amount columns
+`view_crm`, `view_projects`, `view_money`, or `view_inventory`. Amount columns
 follow the price permissions:
 
 - `view_sales_price` for sales amounts;
@@ -40,8 +40,8 @@ it is hidden rather than reporting 0.
   `customised`. The `my_work` tool includes it, with who the user is, their open tasks and their
   unread notifications.
 - `dashboards_week_retrieve` returns the This week page (see below). It takes no parameters.
-- `dashboards_sales_purchases_retrieve` and `dashboards_expenses_by_month_retrieve` return the
-  two Money by month pages (see "Money by month").
+- `dashboards_sales_purchases_retrieve` returns the Money by month page (see "Money by
+  month").
 - `dashboards_projects_retrieve` returns the projects summary (see "Projects at a glance"):
   every open project, or one at any stage with `project` (its id).
 - `me_preferences_retrieve` returns the user's own `timezone`, `date_format` and `home_widgets`
@@ -64,10 +64,7 @@ it is hidden rather than reporting 0.
 | `stock_value` | BaseNote's own stock per item and location at average cost (client stock carries no value) | `location`, `item` |
 | `outstanding_payments` | Issued invoices and posted bills not fully paid, with what is owed, owed in GBP and days overdue | `direction` (`receivable`: owed to us; `payable`: we owe) |
 | `sales_and_purchases_by_month` | One row per month, in GBP: invoiced and billed (net of tax), money received and paid out, expenses (net of tax) and the result. See "Money by month" | `date_from`*, `date_to`* |
-| `expenses_by_month` | One row per month, in GBP and net of tax: fixed, miscellaneous and total expenses, with the change in each against the month before | `date_from`*, `date_to`* |
-| `low_stock` | Items below their reorder level, with on hand, reserved and available | none |
-| `item_prices_paid`, `item_list_prices` | An item's price history: what was paid on each purchase (issued purchase orders, and posted bills that bill no order), and each supplier's published list prices over time. Each row has its change in percent from the previous price of the same supplier, unit and currency, and its share of the highest price. They need `view_catalog` and `view_supplier_price` | `item` (without it: every item) |
-| `compliance_outstanding` | Compliance documents Not started or In progress, by scope and project (cancelled projects left out) | `project`, `scope` (`project_sku`, `recipe`, `company`), `status` (`not_started`, `in_progress`) |
+| `item_prices_paid`, `item_list_prices` | An item's price history: what was paid on each purchase (issued purchase orders, and posted bills that bill no order), and each supplier's list prices over time. Each row has its change in percent from the previous price of the same supplier, unit and currency, and its share of the highest price. They need `view_catalog` and `view_supplier_price` | `item` (without it: every item) |
 | `radar_runs` | AI Search Radar's live runs by run date: the prompt, service, market, engine, capture and country, whether the run names and cites the company, and how many searches, sources and brands it recorded | `date_from`*, `date_to`*, `engine` |
 | `radar_citations` | The pages those runs read, by run date: the prompt, engine, site, site type, address, whether it was cited and its order. Answers and page titles are left out | `date_from`*, `date_to`*, `engine` |
 | `accountant_invoices`, `accountant_payments`, `accountant_bills`, `accountant_expenses` | The accountant export: every document in the range in its own currency and in GBP. Cancelled and void ones are listed with their status | `date_from`*, `date_to`* |
@@ -105,17 +102,11 @@ are in GBP.
   net of tax, by expense date) and `result_gbp` (invoiced less billed less expenses). Recording
   an expense posts no payment, so `paid_out_gbp` holds the payments to suppliers alone.
   Cancelled and void documents are left out.
-- `expenses_by_month` and `dashboards_expenses_by_month_retrieve` give, per month and net of
-  tax: `fixed_gbp` (the expenses a fixed cost recorded), `miscellaneous_gbp` (every other
-  expense) and `expenses_total_gbp`. The report adds the change against the month before
-  (`fixed_change_gbp`, `miscellaneous_change_gbp`, `expenses_change_gbp`).
-- Both dashboards take optional `date_from` and `date_to` (any day of a month; blank: the
-  twelve months ending with the current one; at most 36 months, else 422). They return `months`,
+- The dashboard takes optional `date_from` and `date_to` (any day of a month; blank: the
+  twelve months ending with the current one; at most 36 months, else 422). It returns `months`,
   newest first, each with its first and last day (`date_from`, `date_to`) and `shares` (each
   figure as a part of the largest in the period, 0 to 1), and `this_month` against `last_month`
-  whatever the period. The sales dashboard gives that change under `change`; the expenses
-  dashboard gives each month its own `change` against the month before, and `categories`: one
-  line per category and kind with `expense_count` and `expenses_total_gbp`, largest first.
+  whatever the period, with that change under `change`.
 - The sales figures need `view_sales_price`, the purchase and expense figures
   `view_supplier_price`, and `result_gbp` both. A figure the user may not see is absent.
 - To list what is behind a figure, filter a list by the month's first and last day:
@@ -133,10 +124,7 @@ are in GBP.
 | `money_due` | Deposit and balance invoices still owed (drafts too), by due date | `view_money` |
 | `overdue_tasks` | Overdue tasks by person | (none) |
 | `my_tasks` | The user's open tasks | (none) |
-| `low_stock` | Stock below its reorder level | `view_inventory` |
-| `compliance_outstanding` | Compliance documents outstanding per project | `view_compliance` |
-| `licences` | Active licences and renewals in the next 30 days | `view_money` |
-| `lab_work` | Recent bench trials and briefs | `view_recipes` |
+| `lab_work` | Recent briefs | `view_recipes` |
 
 The defaults depend on the user's role, and a widget the user may no longer read is left out.
 

@@ -1,6 +1,6 @@
 ---
 name: brief-to-formula
-description: Step-by-step workflow in BaseNote ERP from a client's fragrance brief to a released formula - write the brief, generate and refine an AI formula, save it as a draft recipe revision, screen it for IFRA and the markets, record a bench trial, approve it, send a sample round to the client and release it. Use when the user wants to create a new fragrance or formula for a client, turn a brief into a formula, or take an AI draft through to approval.
+description: Step-by-step workflow in BaseNote ERP from a client's fragrance brief to a released formula - write the brief, generate and refine an AI formula, save it as a draft recipe revision, screen it for IFRA and the markets, approve it, send a sample round to the client and release it. Use when the user wants to create a new fragrance or formula for a client, turn a brief into a formula, or take an AI draft through to approval.
 ---
 
 # Workflow: from a client's brief to a released formula
@@ -74,22 +74,14 @@ and drafts cannot be written. Call `describe_operation` before the first use of 
   `compliance_evaluations_review_create` [key] while the screening is current.
 - What it costs: `formula_costs_retrieve` on the revision (`view_cost` and `view_supplier_price`).
 
-## 6. Bench trial
-
-- `bench_trials_create`: `external_version_id`, `batch_g`, `verdict` (`approve`, `adjust`,
-  `reject`), `rating` 1-5, `observations`, `trial_date` (default today, never later). A trial with
-  verdict Approve clears "AI draft — not yet verified". Photos: `upload_file` (doc_type
-  `bench_trial_photo`) → `bench_trials_photos_create`.
-- Adjust: make a new draft as in step 5 and trial again.
-
-## 7. Approve
+## 6. Approve
 
 - `recipe_revisions_approve_create` [key] with expected_revision (`approve_recipes`): each layer
   totals 100 (422 `percent_total_invalid`) and no material is Blocked (409 `material_blocked`) or
   archived (422 `material_not_approved`); the change note is optional. Approved versions never
-  change. A sample round needs an approved or released version, so approve before step 8.
+  change. A sample round needs an approved or released version, so approve before step 7.
 
-## 8. Sample round to the client
+## 7. Sample round to the client
 
 - The project must be at Sampling. `projects_retrieve` gives its SKUs;
   `project_skus_sample_rounds_create` on the SKU with `provider` `"manual"`,
@@ -99,7 +91,7 @@ and drafts cannot be written. Call `describe_operation` before the first use of 
   SKU's. After a rejection, refine (step 3 with `revision` and a note) and send another round.
   `sample_rounds_list` with `outcome=pending` shows what is waiting.
 
-## 9. Release
+## 8. Release
 
 - `recipe_revisions_release_create` [key] (no body; `approve_recipes`): Approved → Released, the
   version projects use; the previous released version is superseded. (Approve with
